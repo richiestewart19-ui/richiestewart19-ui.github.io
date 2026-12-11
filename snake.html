@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>D2D Snake – Knock Doors, Close Deals</title>
+<style>
+  :root { --bg:#14162b; --panel:#1f2240; --gold:#ffd166; --red:#ef476f; --green:#06d6a0; --text:#eef0ff; }
+  * { box-sizing: border-box; }
+  body { margin:0; min-height:100vh; background:radial-gradient(circle at top,#24285a,var(--bg) 70%); color:var(--text);
+         font-family:'Trebuchet MS',Arial,sans-serif; display:flex; flex-direction:column; align-items:center; }
+  a { color:var(--gold); }
+  header { text-align:center; padding:18px 10px 6px; }
+  h1 { margin:0; font-size:2rem; letter-spacing:.04em; color:var(--gold); }
+  .sub { margin:4px 0 0; opacity:.8; font-size:.95rem; }
+  .hud { display:flex; gap:10px; flex-wrap:wrap; justify-content:center; margin:12px 0; }
+  .chip { background:var(--panel); border:1px solid #33376a; border-radius:12px; padding:8px 14px; min-width:110px; text-align:center; }
+  .chip b { display:block; font-size:1.25rem; color:var(--gold); }
+  .chip small { opacity:.75; font-size:.75rem; text-transform:uppercase; letter-spacing:.06em; }
+  .stage { position:relative; width:min(92vw,480px); aspect-ratio:1; }
+  canvas { width:100%; height:100%; border-radius:14px; box-shadow:0 0 0 3px #33376a, 0 20px 50px rgba(0,0,0,.5); background:#1b3a2a; display:block; }
+  .overlay { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center;
+             background:rgba(15,16,35,.88); border-radius:14px; padding:20px; }
+  .overlay.hidden { display:none; }
+  .overlay h2 { color:var(--gold); margin:0 0 8px; font-size:1.8rem; }
+  .overlay p { margin:6px 0; max-width:360px; line-height:1.4; }
+  button { background:var(--gold); color:#14162b; border:none; border-radius:999px; padding:12px 28px; font-weight:bold; font-size:1rem; cursor:pointer; margin-top:12px; }
+  button:hover { filter:brightness(1.08); }
+  .legend { display:flex; gap:16px; flex-wrap:wrap; justify-content:center; font-size:.85rem; margin:14px 0 4px; opacity:.9; }
+  .legend span::before { content:''; display:inline-block; width:12px; height:12px; border-radius:3px; margin-right:6px; vertical-align:-1px; background:var(--c); }
+  .toast { position:absolute; left:50%; top:12px; transform:translateX(-50%); background:var(--panel); border:1px solid var(--gold);
+           padding:8px 14px; border-radius:10px; font-size:.9rem; opacity:0; transition:opacity .25s; pointer-events:none; white-space:nowrap; max-width:95%; overflow:hidden; text-overflow:ellipsis; }
+  .toast.show { opacity:1; }
+  .pad { display:grid; grid-template-columns:repeat(3,56px); gap:6px; margin:14px 0; }
+  .pad button { margin:0; padding:0; height:56px; border-radius:12px; font-size:1.4rem; background:var(--panel); color:var(--gold); border:1px solid #33376a; }
+  .pad .blank { visibility:hidden; }
+  @media (hover:hover) and (pointer:fine) { .pad { display:none; } }
+  footer { margin:10px 0 24px; font-size:.9rem; opacity:.85; text-align:center; }
+</style>
+</head>
+<body>
+<header>
+  <h1>🏠 D2D Snake</h1>
+  <p class="sub">Knock doors. Close deals. Dodge the "No Soliciting" signs.</p>
+</header>
+
+<div class="hud">
+  <div class="chip"><small>Revenue</small><b id="revenue">$0</b></div>
+  <div class="chip"><small>Deals</small><b id="deals">0</b></div>
+  <div class="chip"><small>Rank</small><b id="rank">Rookie</b></div>
+  <div class="chip"><small>Best</small><b id="best">$0</b></div>
+</div>
+
+<div class="stage">
+  <canvas id="game" width="480" height="480"></canvas>
+  <div class="toast" id="toast"></div>
+  <div class="overlay" id="overlay">
+    <h2 id="ovTitle">Ready to knock?</h2>
+    <p id="ovText">You're the newest rep on the team. Walk the neighborhood, knock on every house, and climb from Rookie to Regional VP.</p>
+    <p style="font-size:.85rem;opacity:.75">Arrow keys / WASD to move · Space to pause · swipe on mobile</p>
+    <button id="startBtn">Start knocking</button>
+  </div>
+</div>
+
+<div class="legend">
+  <span style="--c:#ef476f">House = ~$30–70K deal</span>
+  <span style="--c:#ffd166">Golden mansion = $150K (limited time!)</span>
+  <span style="--c:#f8f9fa">No Soliciting = game over</span>
+</div>
+
+<div class="pad" aria-label="Direction controls">
+  <button class="blank" tabindex="-1"></button><button data-dir="up" aria-label="Up">▲</button><button class="blank" tabindex="-1"></button>
+  <button data-dir="left" aria-label="Left">◀</button><button data-dir="pause" aria-label="Pause">⏸</button><button data-dir="right" aria-label="Right">▶</button>
+  <button class="blank" tabindex="-1"></button><button data-dir="down" aria-label="Down">▼</button><button class="blank" tabindex="-1"></button>
+</div>
+
+<footer><a href="scratch.html">&larr; Back to Knock Knock</a> &middot; <a href="index.html">Professional site</a></footer>
+
+<script>
+(() => {
+  const canvas = document.getElementById('game');
+  const ctx = canvas.getContext('2d');
+  const N = 20, S = canvas.width / N;
+  const $ = id => document.getElementById(id);
+  const overlay = $('overlay'), toastEl = $('toast');
+
+  const RANKS = [
+    { deals: 0,  name: 'Rookie' },
+    { deals: 5,  name: 'Setter' },
+    { deals: 10, name: 'Closer' },
+    { deals: 18, name: 'Manager' },
+    { deals: 28, name: 'Regional VP' }
+  ];
+  const CLOSE_LINES = [
+    '"We were literally just talking about solar!"',
+    '"Okay, you had me at lower bills."',
+    '"My neighbor said you\'d come by."',
+    '"Can you come back when my wife is home?" … she was home. Closed!',
+    '"I\'m not interested" → interested.',
+    'Objection handled. Contract signed. ✍️'
+  ];
+
+  let snake, dir, nextDir, house, mansion, signs, revenue, deals, speed, timer, running, paused, mansionTimer;
+  let best = 0;
+  try { best = Number(localStorage.getItem('d2dSnakeBest')) || 0; } catch (e) {}
+  $('best').textContent = money(best);
+
+  function money(n) {
+    return n >= 1e6 ? '$' + (n / 1e6).toFixed(2) + 'M' : '$' + Math.round(n / 1000) + 'K';
+  }
+  function rankFor(d) { return RANKS.filter(r => d >= r.deals).pop().name; }
+  function occupied(x, y) {
+    return snake.some(p => p.x === x && p.y === y) ||
+           signs.some(p => p.x === x && p.y === y) ||
+           (house && house.x === x && house.y === y) ||
+           (mansion && mansion.x === x && mansion.y === y);
+  }
+  function freeCell() {
+    let c;
+    do { c = { x: Math.floor(Math.random() * N), y: Math.floor(Math.random() * N) }; } while (occupied(c.x, c.y));
+    return c;
+  }
+  function toast(msg) {
+    toastEl.textContent = msg;
+    toastEl.classList.add('show');
+    clearTimeout(toast.t);
+    toast.t = setTimeout(() => toastEl.classList.remove('show'), 1800);
+  }
+
+  function reset() {
+    snake = [{ x: 8, y: 10 }, { x: 7, y: 10 }, { x: 6, y: 10 }];
+    dir = { x: 1, y: 0 }; nextDir = dir;
+    signs = []; house = null; mansion = null;
+    revenue = 0; deals = 0; speed = 140;
+    house = freeCell();
+    updateHud();
+  }
+  function updateHud() {
+    $('revenue').textContent = money(revenue);
+    $('deals').textContent = deals;
+    $('rank').textContent = rankFor(deals);
+  }
+  function loop() {
+    clearTimeout(timer);
+    if (!running || paused) return;
+    step();
+    draw();
+    timer = setTimeout(loop, speed);
+  }
+
+  function step() {
+    dir = nextDir;
+    const head = { x: snake[0].x + dir.x, y: snake[0].y + dir.y };
+    if (head.x < 0 || head.y < 0 || head.x >= N || head.y >= N) return gameOver('You walked out of your territory.');
+    if (snake.some(p => p.x === head.x && p.y === head.y)) return gameOver('You tripped over your own route.');
+    if (signs.some(p => p.x === head.x && p.y === head.y)) return gameOver('You knocked on a "No Soliciting" door.');
+    snake.unshift(head);
+    let grew = false;
+
+    if (house && head.x === house.x && head.y === house.y) {
+      grew = true;
+      const value = 30000 + Math.round(Math.random() * 40) * 1000;
+      revenue += value; deals++;
+      const prevRank = rankFor(deals - 1), newRank = rankFor(deals);
+      if (newRank !== prevRank) toast('🎉 Promoted to ' + newRank + '!');
+      else toast('+' + money(value) + ' ' + CLOSE_LINES[Math.floor(Math.random() * CLOSE_LINES.length)]);
+      house = null; house = freeCell();
+      speed = Math.max(60, speed - 4);
+      if (deals % 4 === 0) signs.push(freeCell());
+      if (!mansion && Math.random() < 0.25) spawnMansion();
+      updateHud();
+    } else if (mansion && head.x === mansion.x && head.y === mansion.y) {
+      grew = true;
+      revenue += 150000; deals++;
+      snake.push({ ...snake[snake.length - 1] }, { ...snake[snake.length - 1] });
+      toast('🏰 Golden mansion! +$150K commercial-size deal');
+      mansion = null; clearTimeout(mansionTimer);
+      updateHud();
+    }
+    if (!grew) snake.pop();
+  }
+
+  function spawnMansion() {
+    mansion = freeCell();
+    clearTimeout(mansionTimer);
+    mansionTimer = setTimeout(() => { mansion = null; }, 6000);
+  }
+
+  // --- Drawing ---
+  function drawGrass() {
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+      ctx.fillStyle = (x + y) % 2 ? '#1e4230' : '#21482f';
+      ctx.fillRect(x * S, y * S, S, S);
+    }
+  }
+  function drawHouse(c, body, roof, door) {
+    const x = c.x * S, y = c.y * S;
+    ctx.fillStyle = roof;
+    ctx.beginPath(); ctx.moveTo(x + 2, y + S * .48); ctx.lineTo(x + S / 2, y + 3); ctx.lineTo(x + S - 2, y + S * .48); ctx.fill();
+    ctx.fillStyle = body; ctx.fillRect(x + 5, y + S * .45, S - 10, S * .5);
+    ctx.fillStyle = door; ctx.fillRect(x + S / 2 - 3, y + S * .62, 6, S * .33);
+  }
+  function drawSign(c) {
+    const x = c.x * S, y = c.y * S;
+    ctx.fillStyle = '#6b4f2a'; ctx.fillRect(x + S / 2 - 1.5, y + S * .55, 3, S * .42);
+    ctx.fillStyle = '#f8f9fa'; ctx.fillRect(x + 2, y + 3, S - 4, S * .55);
+    ctx.strokeStyle = '#ef476f'; ctx.lineWidth = 2.5;
+    ctx.beginPath(); ctx.arc(x + S / 2, y + 3 + S * .275, S * .2, 0, Math.PI * 2); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(x + S / 2 - S * .14, y + 3 + S * .135); ctx.lineTo(x + S / 2 + S * .14, y + 3 + S * .415); ctx.stroke();
+  }
+  function draw() {
+    drawGrass();
+    signs.forEach(drawSign);
+    if (house) drawHouse(house, '#f1e3c8', '#ef476f', '#8d1c2b');
+    if (mansion) {
+      const pulse = 0.6 + 0.4 * Math.sin(Date.now() / 120);
+      ctx.fillStyle = `rgba(255,209,102,${pulse * .35})`;
+      ctx.fillRect(mansion.x * S - 3, mansion.y * S - 3, S + 6, S + 6);
+      drawHouse(mansion, '#ffe08a', '#ffd166', '#b8860b');
+    }
+    snake.forEach((p, i) => {
+      const t = i / snake.length;
+      ctx.fillStyle = i === 0 ? '#06d6a0' : `hsl(${165 - t * 40}, 70%, ${48 - t * 18}%)`;
+      const pad = i === 0 ? 1 : 2.5;
+      ctx.beginPath();
+      ctx.roundRect(p.x * S + pad, p.y * S + pad, S - pad * 2, S - pad * 2, 6);
+      ctx.fill();
+    });
+    // head: eyes + clipboard
+    const h = snake[0];
+    ctx.fillStyle = '#14162b';
+    const ex = dir.x !== 0 ? [0.65, 0.65] : [0.3, 0.7], ey = dir.y !== 0 ? [0.65, 0.65] : [0.3, 0.7];
+    const fx = dir.x === -1 ? [0.35, 0.35] : ex, fy = dir.y === -1 ? [0.35, 0.35] : ey;
+    ctx.beginPath(); ctx.arc(h.x * S + fx[0] * S, h.y * S + fy[0] * S, 2.5, 0, 7); ctx.fill();
+    ctx.beginPath(); ctx.arc(h.x * S + fx[1] * S, h.y * S + fy[1] * S, 2.5, 0, 7); ctx.fill();
+  }
+
+  function gameOver(reason) {
+    running = false;
+    clearTimeout(timer); clearTimeout(mansionTimer);
+    let newBest = false;
+    if (revenue > best) {
+      best = revenue; newBest = true;
+      try { localStorage.setItem('d2dSnakeBest', String(best)); } catch (e) {}
+      $('best').textContent = money(best);
+    }
+    $('ovTitle').textContent = newBest ? '🏆 New personal best!' : 'Day\'s over.';
+    $('ovText').innerHTML = reason + '<br><br>You closed <b>' + deals + '</b> deal' + (deals === 1 ? '' : 's') + ' for <b>' + money(revenue) +
+      '</b> and finished as <b>' + rankFor(deals) + '</b>.<br><i>Tomorrow, knock the first door like the last one said yes.</i>';
+    $('startBtn').textContent = 'Knock again';
+    overlay.classList.remove('hidden');
+  }
+
+  function start() {
+    reset();
+    running = true; paused = false;
+    overlay.classList.add('hidden');
+    loop();
+  }
+  function togglePause() {
+    if (!running) return;
+    paused = !paused;
+    if (paused) { toast('⏸ Paused, grabbing a water break'); clearTimeout(timer); }
+    else loop();
+  }
+  function turn(name) {
+    const map = { up: { x: 0, y: -1 }, down: { x: 0, y: 1 }, left: { x: -1, y: 0 }, right: { x: 1, y: 0 } };
+    const d = map[name];
+    if (!d) return;
+    if (d.x === -dir.x && d.y === -dir.y) return; // no reversing
+    nextDir = d;
+  }
+
+  document.addEventListener('keydown', e => {
+    const k = e.key.toLowerCase();
+    const keys = { arrowup: 'up', w: 'up', arrowdown: 'down', s: 'down', arrowleft: 'left', a: 'left', arrowright: 'right', d: 'right' };
+    if (keys[k]) { e.preventDefault(); turn(keys[k]); }
+    else if (k === ' ' || k === 'p') { e.preventDefault(); running ? togglePause() : start(); }
+    else if (k === 'enter' && !running) start();
+  });
+  document.querySelectorAll('.pad button[data-dir]').forEach(b =>
+    b.addEventListener('click', () => b.dataset.dir === 'pause' ? togglePause() : turn(b.dataset.dir)));
+  let tx, ty;
+  canvas.addEventListener('touchstart', e => { tx = e.touches[0].clientX; ty = e.touches[0].clientY; }, { passive: true });
+  canvas.addEventListener('touchend', e => {
+    const dx = e.changedTouches[0].clientX - tx, dy = e.changedTouches[0].clientY - ty;
+    if (Math.max(Math.abs(dx), Math.abs(dy)) < 20) return;
+    turn(Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : (dy > 0 ? 'down' : 'up'));
+  });
+  $('startBtn').addEventListener('click', start);
+
+  // roundRect fallback for older browsers
+  if (!ctx.roundRect) ctx.roundRect = function (x, y, w, h) { this.rect(x, y, w, h); };
+
+  reset(); draw();
+})();
+</script>
+</body>
+</html>

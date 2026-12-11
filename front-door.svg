@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300" role="img" aria-label="Illustration of a front door with a welcome mat">
+  <rect width="400" height="300" fill="#fdf3e1"/>
+  <rect x="0" y="240" width="400" height="60" fill="#c9a77c"/>
+  <rect x="110" y="40" width="180" height="200" fill="#e8d5b5"/>
+  <rect x="135" y="60" width="130" height="180" rx="4" fill="#b23a48"/>
+  <rect x="150" y="78" width="45" height="65" rx="3" fill="#9a2f3c"/>
+  <rect x="205" y="78" width="45" height="65" rx="3" fill="#9a2f3c"/>
+  <rect x="150" y="155" width="45" height="65" rx="3" fill="#9a2f3c"/>
+  <rect x="205" y="155" width="45" height="65" rx="3" fill="#9a2f3c"/>
+  <circle cx="250" cy="150" r="6" fill="#f2c14e"/>
+  <rect x="185" y="105" width="30" height="10" rx="2" fill="#f2c14e"/>
+  <rect x="140" y="246" width="120" height="22" rx="4" fill="#5b7553"/>
+  <text x="200" y="262" font-family="Georgia,serif" font-size="13" fill="#fdf3e1" text-anchor="middle">WELCOME</text>
+  <rect x="60" y="150" width="34" height="90" rx="4" fill="#3d5a40"/>
+  <circle cx="77" cy="140" r="26" fill="#6a994e"/>
+  <rect x="306" y="150" width="34" height="90" rx="4" fill="#3d5a40"/>
+  <circle cx="323" cy="140" r="26" fill="#6a994e"/>
+</svg>

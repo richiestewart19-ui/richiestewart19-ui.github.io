@@ -1,0 +1,35 @@
+body { font-family: 'Inter', system-ui, sans-serif; color: #1f2937; }
+.bg-navy { background-color: #0b2545 !important; }
+.text-navy { color: #0b2545; }
+.text-gold { color: #f2c14e; }
+.btn-gold { background: #f2c14e; color: #0b2545; font-weight: 600; border: none; }
+.btn-gold:hover { background: #e0ad33; color: #0b2545; }
+.hero { background: linear-gradient(135deg, #0b2545 0%, #13315c 60%, #1d4e89 100%); }
+.monogram {
+  width: 220px; height: 220px; border-radius: 50%;
+  background: #f2c14e; color: #0b2545;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 5rem; font-weight: 800; box-shadow: 0 20px 50px rgba(0,0,0,.35);
+}
+.stat { font-size: .95rem; color: #4b5563; }
+.stat span { display: block; font-size: 2.2rem; font-weight: 800; color: #0b2545; }
+.social {
+  display: inline-flex; width: 56px; height: 56px; margin: 0 .4rem;
+  align-items: center; justify-content: center; border-radius: 50%;
+  background: #0b2545; color: #fff; font-size: 1.4rem; text-decoration: none;
+}
+.social:hover { background: #f2c14e; color: #0b2545; }
+
+/* Résumé */
+.resume-section h2 {
+  font-size: 1.1rem; letter-spacing: .08em; text-transform: uppercase;
+  color: #0b2545; border-bottom: 3px solid #f2c14e; padding-bottom: .4rem; margin-bottom: 1.25rem;
+}
+.resume-item { margin-bottom: 1.5rem; }
+.resume-item h3 { font-size: 1.1rem; font-weight: 700; margin: 0; }
+.resume-item .role { font-style: italic; color: #4b5563; }
+.resume-item .meta { color: #6b7280; font-size: .9rem; white-space: nowrap; }
+.resume-item ul { margin-top: .5rem; padding-left: 1.2rem; }
+.resume-item li { margin-bottom: .3rem; }
+.deal { background: #f8f9fb; border-left: 4px solid #f2c14e; padding: .75rem 1rem; border-radius: 4px; }
+.skill-badge { background: #e8eef6; color: #0b2545; font-weight: 600; }
